@@ -25,7 +25,13 @@ def main():
 
     state_path = Path(args.state_file)
     cp_path = Path(args.checkpoint_dir)
-    if cp_path.resolve() in {Path(".").resolve(), Path("data").resolve(), Path("spark").resolve()}:
+    repo_root = Path.cwd().resolve()
+    for target in (state_path, cp_path):
+        resolved = target.resolve()
+        if resolved == repo_root or repo_root not in resolved.parents:
+            print(f"Refusing to delete path outside repository root: {target}", file=sys.stderr)
+            sys.exit(1)
+    if cp_path.resolve() in {repo_root / "data", repo_root / "spark", repo_root / "nifi", repo_root / "docs"}:
         print(f"Refusing to delete protected directory: {cp_path}", file=sys.stderr)
         sys.exit(1)
 

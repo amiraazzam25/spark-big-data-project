@@ -43,12 +43,17 @@ def save_seen_ids(state_file: Path, seen: dict[str, float]) -> None:
 
 def normalize_feature(feature: dict) -> dict | None:
     """Normalize a USGS GeoJSON feature into the unified earthquake schema."""
-    props = feature.get("properties") or {}
-    if props.get("type") != "earthquake":
+    if not isinstance(feature, dict):
+        return None
+    props = feature.get("properties")
+    if not isinstance(props, dict) or props.get("type") != "earthquake":
         return None
     event_id = feature.get("id")
     mag = props.get("mag")
-    coords = (feature.get("geometry") or {}).get("coordinates") or []
+    geom = feature.get("geometry")
+    coords = geom.get("coordinates") if isinstance(geom, dict) else None
+    if not isinstance(coords, list):
+        coords = []
     depth = coords[2] if len(coords) > 2 else None
     event_time = props.get("time")
     if not event_id or mag is None or depth is None or event_time is None:
