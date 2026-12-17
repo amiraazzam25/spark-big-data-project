@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earthquake Alert Router · Event monitor</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#07131e;--panel:#0e2030;--line:#243a49;--sub:#a1b8c9;--ink:#f4f8fb;--LOW:#47dfc3;--MEDIUM:#ffbe60;--HIGH:#ff776c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,.row,nav,.item,footer,.tools{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:16px max(4vw,calc((100vw - 1420px)/2));border-bottom:1px solid var(--line);background:#0a1926}
+main{width:min(92%,1420px);margin:25px auto}
+h1,h2,h3,p{margin:0}h1{font-size:20px;letter-spacing:-.4px}h2{font-size:18px;letter-spacing:-.35px}h3{font-size:28px}
+.brand{display:flex;gap:13px;align-items:center}.brand svg{width:40px}
+a{color:var(--LOW);text-decoration:none}a:hover{text-decoration:underline}
+small,.sub,footer{color:var(--sub);font-size:13px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:#112839;padding:9px 14px}
+button,select{cursor:pointer}button:hover,select:hover{border-color:var(--LOW)}button:focus-visible,input:focus-visible{outline:2px solid var(--LOW)}
+button:disabled{opacity:.6;cursor:wait}
+.primary{background:var(--LOW);color:#052927;font-weight:650;border:none}.primary:hover{background:#8cf4da}
+nav{justify-content:flex-start;gap:4px;background:#101f2d;padding:4px;border-radius:11px}
+nav button{border:none;background:transparent;padding:8px 17px;color:#aec1d0;font-weight:600;font-size:14px}
+nav button.active{background:#244152;color:#fff}
+#status{color:var(--LOW);font-size:13px;display:flex;align-items:center;gap:9px}
+#status:before,.dot{content:"";display:inline-block;width:8px;height:8px;background:currentColor;box-shadow:0 0 11px currentColor;border-radius:50%}
+#summary{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0;gap:16px}
+.card,.panel,dialog{border:1px solid var(--line);background:var(--panel);border-radius:14px;overflow:hidden}
+.card{padding:15px 20px}.card strong{font-size:30px;letter-spacing:-1px}.card span{font-size:13px;color:#c5d6e0}.card .row{align-items:baseline}
+.dot{box-shadow:none;margin-right:8px}.grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr);gap:16px}
+.pad{padding:17px 20px}.panel>.row{border-bottom:1px solid var(--line)}
+#map{overflow:hidden;position:relative;min-height:240px;background-color:#081c2b;background-image:linear-gradient(#36546942 1px,transparent 1px),linear-gradient(90deg,#36546942 1px,transparent 1px);background-size:8.333% 16.667%;aspect-ratio:2;touch-action:pan-y}
+#plane{position:absolute;inset:0;background:url(/land.svg) no-repeat center/100% 100%;transform-origin:0 0}
+.pin{position:absolute;transform:translate(-50%,-50%) scale(var(--scale));border-radius:50%;border:1px solid currentColor;background:currentColor;padding:0;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 21%, transparent);opacity:.9}
+.pin:hover,.pin.selected{outline:2px solid white;outline-offset:3px;z-index:2}
+.zoom{position:absolute;bottom:12px;right:12px;display:flex;gap:5px}.zoom button{background:#0c1c2e;padding:5px 11px}
+#detail{font-size:14px;min-height:66px;border-top:1px solid var(--line);padding:11px 20px}
+#feed{overflow-y:auto;scrollbar-width:thin;height:clamp(300px,29.4vw,460px)}
+.item{background:transparent;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;justify-content:flex-start;padding:13px 17px;gap:13px}
+.item:hover,.item.selected{background:#183348}.item b{display:block;font-size:14px;font-weight:600}
+.mag{flex:none;min-width:54px;background:color-mix(in srgb,currentColor 9%,transparent);text-align:center;padding:8px;border-radius:8px;font-weight:700}
+#alert,#notice{padding:12px 17px;margin-top:15px;border:1px solid #774046;border-radius:10px;color:#ffb7ae;background:#321f27}
+#alert{width:100%;text-align:left}#notice{background:#132f40;color:#c9e6ee;border-color:#315063}
+.bottom{margin-top:16px}table{border-collapse:collapse;white-space:nowrap;text-align:left;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:11px 20px}th{font-size:12px;letter-spacing:.4px;color:var(--sub);text-transform:uppercase;background:#0a1926;position:sticky;top:0}td:last-child,th:last-child{text-align:right}
+#quality{padding:13px 20px;color:#c6d8e5;font-size:14px}footer{padding:18px 0;flex-wrap:wrap}
+dialog{width:min(94%,450px);padding:24px;overflow:auto}dialog::backdrop{background:#030a12b8}form{display:grid;gap:13px}label{display:grid;gap:5px;font-weight:500}input{width:100%}#error{color:var(--HIGH)}
+[hidden]{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:1fr}#summary{grid-template-columns:1fr 1fr;gap:9px}.tools,header{flex-wrap:wrap}#feed{height:290px}.card{padding:12px}.card strong{font-size:25px}#clock{display:none}.pad{padding:14px}.card .row{flex-wrap:wrap;gap:2px}.row{gap:8px}#map{min-height:0}nav button{padding:7px 10px}h1{font-size:17px}header{gap:8px}.tools{gap:9px}.primary{font-size:14px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#123e41"/><path d="M2 23h10l4-9 6 19 6-24 4 14h10" fill="none" stroke="#47dfc3" stroke-width="2.5" stroke-linejoin="round"/></svg><h1>Earthquake Alert Router</h1></div>
+<div class="row"><small id="clock"></small><span id="status">Connecting</span></div></header>
+<main>
+<div class="tools"><nav aria-label="Data source"><button id="live" class="active">USGS live</button><button id="manual">Simulations</button></nav>
+<div class="row"><button class="primary" id="new">＋ Simulate event</button></div></div>
+<div id="notice" role="status" hidden></div><button id="alert" hidden></button>
+<section id="summary" aria-label="Event counts"></section>
+<div class="grid">
+<section class="panel"><div class="row pad"><h2>Epicenters</h2><select id="filter" aria-label="Filter severity"><option value="">All levels</option><option value="HIGH">High · M ≥ 4.5</option><option value="MEDIUM">Medium · 2.5 ≤ M &lt; 4.5</option><option value="LOW">Low · M &lt; 2.5</option></select></div>
+<div id="map"><div id="plane"></div><div class="zoom"><button id="plus" aria-label="Zoom in on selected event">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset">Reset</button></div></div>
+<div id="detail"></div></section>
+<section class="panel"><div class="row pad"><h2>Recent events</h2><small id="shown"></small></div><div id="feed"></div></section>
+</div>
+<section class="panel bottom"><div class="row pad"><h2>Five-minute windows</h2><small>Spark · UTC</small></div><div style="overflow:auto;max-height:320px"><table><thead><tr><th>Window start</th><th>Level</th><th>Events</th><th>Mean depth (km)</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="quality"></div></section>
+<footer><span>Up to 500 recent events and 100 window rows per source · Map by Natural Earth</span><span>Amr Yasser · <a href="http://127.0.0.1:4040/StreamingQuery/" target="_blank" rel="noopener">Spark queries ↗</a></span></footer>
+</main>
+<dialog id="dialog"><form id="form">
+<div class="row"><h2>Simulate an earthquake</h2><button type="button" id="close" aria-label="Close">×</button></div>
+<p class="sub">Spark processes test events on a separate Kafka topic. They never enter the USGS feed.</p>
+<label>Location<input name="place" maxlength="100" required value="Cairo test site"></label>
+<div class="row"><label>Magnitude<input name="magnitude" type="number" step="any" min="-5" max="12" required value="4.5"></label><label>Depth (km)<input name="depth" type="number" step="any" min="-20" max="1000" required value="12"></label></div>
+<div class="row"><label>Latitude<input name="latitude" type="number" step="any" min="-90" max="90" required value="30.04"></label><label>Longitude<input name="longitude" type="number" step="any" min="-180" max="180" required value="31.23"></label></div>
+<div id="error" role="alert"></div><button class="primary" id="submit">Send to Kafka</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node};
+const tone=(node,level)=>{node.style.color='var(--'+level+')';return node};
+const date=ms=>new Date(ms).toISOString().slice(0,19).replace('T',' ')+' UTC';
+const levels=['LOW','MEDIUM','HIGH'];
+let source='live',data=null,selected='',zoom=1,pending='',last='',serial=0;
+const label=e=>'M'+e.mag.toFixed(2)+' · '+(e.place||e.id);
+function choose(id){selected=id;render()}
+function render(){
+ if(!data)return;
+ const all=data.events,level=$('filter').value,shown=all.filter(e=>!level||e.level===level);
+ const current=shown.find(e=>e.id===selected)||shown[0];
+ const high=all.find(e=>e.level==='HIGH');
+ $('alert').hidden=!high;
+ if(high){
+   $('alert').textContent=(source==='live'?'Latest high alert':'Simulated high alert')+'   •   '+label(high)+'   ·   '+date(high.ms)+'   ↗';
+   $('alert').onclick=()=>{$('filter').value='HIGH';choose(high.id)};
+ }
+ $('summary').replaceChildren();
+ [null,...levels].forEach((l,i)=>{
+   const panel=el('div',null,'card'),line=el('div',null,'row');
+   const title=el('span',['Unique events','Low','Medium','High'][i]);
+   if(l)title.prepend(tone(el('i',null,'dot'),l));
+   const num=el('strong',l?(data.counts?.[l]??all.filter(e=>e.level===l).length):data.total);
+   if(l)tone(num,l);
+   line.append(num,el('small',['All recorded','M < 2.5','2.5 ≤ M < 4.5','M ≥ 4.5'][i]));
+   panel.append(title,line);$('summary').append(panel)
+ });
+ $('shown').textContent=shown.length+' shown';
+ const plane=$('plane'),feed=$('feed'),scroll=feed.scrollTop;
+ plane.replaceChildren();feed.replaceChildren();
+ for(const e of [...shown].reverse()){
+   const pin=tone(el('button',null,'pin'+(current===e?' selected':'')),e.level);
+   const size=Math.max(7,7+e.mag*2);
+   Object.assign(pin.style,{left:((180+e.lon)/3.6)+'%',top:((90-e.lat)/1.8)+'%',width:size+'px',height:size+'px'});
+   pin.title=label(e);pin.setAttribute('aria-label',pin.title);pin.onclick=()=>{choose(e.id);const item=feed.querySelector('.selected');feed.scrollTop+=item.getBoundingClientRect().top-feed.getBoundingClientRect().top};plane.append(pin)
+ }
+ for(const e of shown){
+   const entry=el('button',null,'item'+(current===e?' selected':''));
+   const detail=el('span');detail.append(el('b',e.place||e.id),el('small',date(e.ms).slice(5,19)+' UTC · '+e.depth.toFixed(1)+' km'));
+   entry.append(tone(el('span',e.mag.toFixed(2),'mag'),e.level),detail);entry.onclick=()=>choose(e.id);feed.append(entry)
+ }
+ feed.scrollTop=scroll;
+ const detail=$('detail');detail.replaceChildren();
+ if(current){
+   detail.append(el('b',label(current)),el('br'),el('small',date(current.ms)+' · '+current.lat.toFixed(3)+'°, '+current.lon.toFixed(3)+'° · '+current.depth.toFixed(2)+' km deep'));
+ }else{detail.textContent='No matching events. Select another level or simulate an event.'}
+ const offset=f=>Math.min(0,Math.max(1-zoom,.5-f*zoom))*100;
+ plane.style.transform=current?'translate('+offset((180+current.lon)/360)+'%,'+offset((90-current.lat)/180)+'%) scale('+zoom+')':'none';
+ plane.style.setProperty('--scale',1/zoom);
+ $('minus').disabled=zoom===1;$('plus').disabled=zoom===8;
+ $('rows').replaceChildren();
+ for(const w of data.windows.filter(w=>!level||w.level===level)){
+   const row=el('tr');row.append(el('td',w.start_utc),tone(el('td',w.level),w.level),el('td',w.earthquake_count),el('td',w.avg_depth_km.toFixed(3)));$('rows').append(row)
+ }
+ $('quality').textContent='Spark quality checks · '+(data.quality.length?data.quality.map(q=>q.reason+' ('+q.n+')').join(' · '):'0 rejected records');
+}
+async function refresh(){
+ const seq=++serial;
+ try{
+  const res=await fetch('/api/'+source);if(!res.ok)throw Error();
+  const next=await res.json();if(seq!==serial)return;
+  $('clock').textContent='Checked '+date(Date.now()).slice(11);
+  $('status').textContent=next.running?'Streaming':'Stopped';
+  $('status').style.color=next.running?'var(--LOW)':'var(--HIGH)';
+  const key=JSON.stringify(next);
+  if(pending&&next.events.some(e=>e.id===pending)){selected=pending;pending='';last=''}
+  $('notice').hidden=source==='live';
+  $('notice').textContent=pending?'Kafka accepted the test event. Waiting for Spark…':'Simulation only. These events are excluded from the USGS feed.';
+  if(key!==last){data=next;last=key;render()}
+ }catch(e){if(seq===serial){$('status').textContent='Disconnected · retrying';$('status').style.color='var(--HIGH)'}}
+}
+function change(s){
+ source=s;last='';zoom=1;selected='';$('filter').value='';$('feed').scrollTop=0;
+ for(const name of ['live','manual']){$(name).classList.toggle('active',s===name);$(name).setAttribute('aria-pressed',name===s)}
+ refresh()
+}
+$('live').onclick=()=>change('live');$('manual').onclick=()=>change('manual');
+$('filter').onchange=()=>{selected='';zoom=1;render()};
+$('plus').onclick=()=>{zoom=Math.min(8,zoom*2);render()};
+$('minus').onclick=()=>{zoom=Math.max(1,zoom/2);render()};
+$('reset').onclick=()=>{zoom=1;render()};
+$('new').onclick=()=>{$('error').textContent='';$('dialog').showModal()};
+$('close').onclick=()=>$('dialog').close();
+$('form').onsubmit=async e=>{
+ e.preventDefault();$('submit').disabled=true;
+ const form=Object.fromEntries(new FormData(e.target));
+ for(const k of ['magnitude','depth','latitude','longitude'])form[k]=Number(form[k]);
+ try{
+  const res=await fetch('/api/manual',{method:'POST',headers:{'Content-Type':'application/json','X-Quake-Simulation':'1'},body:JSON.stringify(form)});
+  const out=await res.json();if(!res.ok)throw Error(out.error);
+  pending=out.id;$('dialog').close();change('manual')
+ }catch(err){$('error').textContent=err.message}finally{$('submit').disabled=false}
+};
+refresh();setInterval(refresh,5000)
+</script>
+</body>
+</html>

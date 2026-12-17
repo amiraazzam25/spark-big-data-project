@@ -1,0 +1,3 @@
+pyspark==3.2.4
+kafka-python==3.0.13
+requests==2.34.2
