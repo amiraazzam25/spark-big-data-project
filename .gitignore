@@ -16,3 +16,6 @@ checkpoints/
 quake-input/
 .idea/
 .vscode/
+results/
+*.sqlite*
+quake-archive/
