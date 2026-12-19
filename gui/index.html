@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Earthquake Alert Router — Control Center</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0e1526;
+    --panel2: #121c33;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --gold: #f59e0b;
+    --teal: #14b8a6;
+    --red: #ef4444;
+    --green: #22c55e;
+    --blue: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    background: radial-gradient(circle at top right, #101b33 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1420px; margin: 0 auto; padding: 18px 20px 32px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 18px; border-radius: 14px;
+    background: linear-gradient(135deg, rgba(20,184,166,0.12), rgba(245,158,11,0.08));
+    border: 1px solid var(--border); margin-bottom: 16px;
+  }
+  .brand h1 { margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .brand p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .flow-pill {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: rgba(7,11,20,0.65); border: 1px solid var(--border);
+    padding: 8px 12px; border-radius: 999px; font-size: 12px; direction: ltr;
+  }
+  .toast {
+    position: fixed; bottom: 18px; left: 18px; z-index: 999;
+    background: #111b30; border: 1px solid var(--teal); color: #fff;
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.5); display: none; max-width: 480px;
+  }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; }
+  @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+  .card-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px; border: 1px solid transparent;
+  }
+  .badge.ok { background: rgba(34,197,94,0.14); color: #4ade80; border-color: rgba(34,197,94,0.35); }
+  .badge.warn { background: rgba(245,158,11,0.14); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
+  .badge.off { background: rgba(239,68,68,0.12); color: #f87171; border-color: rgba(239,68,68,0.3); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font-size: 12px; font-weight: 600; color: var(--text);
+    background: var(--panel2); transition: 0.15s ease;
+  }
+  button:hover { border-color: rgba(255,255,255,0.35); transform: translateY(-1px); }
+  button.primary { background: rgba(20,184,166,0.2); border-color: rgba(20,184,166,0.5); color: #5eead4; }
+  button.gold { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+  button.danger { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+  button.blue { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.45); color: #7dd3fc; }
+
+  .creds {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(7,11,20,0.6); border: 1px dashed var(--border);
+    font-size: 11px; color: var(--muted); direction: ltr;
+  }
+  .creds code { color: #fcd34d; font-family: Consolas, monospace; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .form-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+  input, select {
+    background: #080d19; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 8px; font-size: 12px; width: 100%;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+  }
+  .kpi .lbl { font-size: 12px; color: var(--muted); }
+  .kpi .val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+  .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .table-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid rgba(148,163,184,0.1); text-align: right; }
+  th { position: sticky; top: 0; background: #10192e; color: var(--muted); font-weight: 700; z-index: 2; }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+  .lvl-ALERT { color: #fca5a5; font-weight: 700; background: rgba(239,68,68,0.15); padding: 2px 7px; border-radius: 6px; }
+  .lvl-NORMAL { color: #5eead4; font-weight: 700; background: rgba(20,184,166,0.15); padding: 2px 7px; border-radius: 6px; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .tab.active { background: rgba(56,189,248,0.2); border-color: var(--blue); color: #fff; }
+  pre.logbox {
+    margin: 0; padding: 10px; height: 245px; overflow: auto; direction: ltr; text-align: left;
+    background: #050811; border: 1px solid var(--border); border-radius: 10px;
+    font-family: Consolas, monospace; font-size: 11px; line-height: 1.45; color: #cbd5e1;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .section-note { font-size: 11px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>🌋 Earthquake Alert Router <span style="font-size:12px;color:var(--gold);font-weight:600">Control Center</span></h1>
+      <p>لوحة تحكم ومراقبة مباشرة لمشروع البيانات الضخمة — تشغيل، فلترة، حقن اختبارات، ومراقبة النتائج</p>
+    </div>
+    <div class="flow-pill">
+      <span id="flow-nifi">NiFi :8443</span> <span>→</span>
+      <span id="flow-kafka">Kafka :9092</span> <span>→</span>
+      <span id="flow-spark">PySpark Streaming</span>
+    </div>
+  </header>
+
+  <!-- 3 Service Cards -->
+  <div class="grid-3">
+    <!-- Kafka -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">1. Apache Kafka (WSL)</div>
+        <span id="st-kafka" class="badge off"><span class="dot"></span><span>متوقف</span></span>
+      </div>
+      <div class="section-note">KRaft Broker · <code>localhost:9092</code> · Topic: <code>quake-events</code></div>
+      <div class="btn-row">
+        <button class="primary" onclick="post('/api/kafka/start')">تشغيل Kafka</button>
+        <button class="blue" onclick="post('/api/kafka/topic')">تجهيز Topic</button>
+        <button class="danger" onclick="post('/api/kafka/stop')">إيقاف</button>
+      </div>
+    </div>
+
+    <!-- NiFi -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">2. Apache NiFi 1.28.1</div>
+        <span id="st-nifi" class="badge off"><span class="dot"></span><span>متوقف</span></span>
+      </div>
+      <div class="section-note">تصفية، منع التكرار (2h)، وتوجيه لـ Kafka + JSONL</div>
+      <div class="btn-row">
+        <button class="primary" onclick="post('/api/nifi/start')">تشغيل NiFi</button>
+        <button class="blue" onclick="post('/api/nifi/deploy', {start_live:false})">تجهيز وتشغيل Flow تلقائياً</button>
+        <button class="gold" onclick="window.open('https://localhost:8443/nifi', '_blank')">فتح واجهة NiFi</button>
+        <button class="danger" onclick="post('/api/nifi/stop')">إيقاف</button>
+      </div>
+      <div class="creds" id="nifi-creds">بيانات الدخول (تظهر عند تشغيل NiFi): —</div>
+    </div>
+
+    <!-- Spark -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">3. PySpark Structured Streaming</div>
+        <span id="st-spark" class="badge off"><span class="dot"></span><span>متوقف</span></span>
+      </div>
+      <div class="form-grid">
+        <label>Min Mag <input id="f-min-mag" type="number" step="0.1" placeholder="مثلاً 4.0" /></label>
+        <label>Max Mag <input id="f-max-mag" type="number" step="0.1" placeholder="مثلاً 6.0" /></label>
+        <label>Level
+          <select id="f-level">
+            <option value="">الكل</option>
+            <option value="ALERT">ALERT</option>
+            <option value="NORMAL">NORMAL</option>
+          </select>
+        </label>
+        <label>Place <input id="f-place" type="text" placeholder="Alaska / Egypt" /></label>
+        <label>Min Depth <input id="f-min-depth" type="number" step="1" placeholder="50" /></label>
+        <label>Offsets
+          <select id="f-offsets">
+            <option value="earliest">earliest (من البداية)</option>
+            <option value="latest">latest (الجديد فقط)</option>
+          </select>
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="startSpark()">تشغيل Spark</button>
+        <button class="danger" onclick="post('/api/spark/stop')">إيقاف Spark</button>
+        <button onclick="cleanSlate()">تنظيف Checkpoint</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Injection & Custom Event -->
+  <div class="grid-2" style="margin-bottom:14px;">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">⚡ اختبارات سريعة عبر NiFi</div>
+        <span style="font-size:11px;color:var(--gold)">شغّل ملف اليوم قبل أي حدث يدوي بسبب Watermark 30m</span>
+      </div>
+      <div class="btn-row">
+        <button class="gold" onclick="post('/api/inject', {kind:'day'})">تشغيل ملف اليوم (277 حدث → 79)</button>
+        <button onclick="post('/api/inject', {kind:'hour'})">تشغيل ملف الساعة (7 أحداث)</button>
+        <button class="primary" onclick="post('/api/inject', {kind:'manual_alert'})">إرسال ALERT يدوي (5.2)</button>
+        <button onclick="post('/api/inject', {kind:'manual_small'})">إرسال حدث مرفوض (&lt; 2.5)</button>
+        <button onclick="post('/api/inject', {kind:'manual_explosion'})">إرسال انفجار مرفوض</button>
+        <button class="danger" onclick="cleanSlate(true)">تصفير Checkpoint + Output</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">📝 إرسال حدث مخصص (Custom Manual Event)</div>
+      </div>
+      <div class="form-grid" style="grid-template-columns: repeat(5, 1fr);">
+        <label>ID <input id="c-id" type="text" placeholder="egy-001" /></label>
+        <label>Mag <input id="c-mag" type="number" step="0.1" value="5.4" /></label>
+        <label>Place <input id="c-place" type="text" value="Aswan, Egypt" /></label>
+        <label>Depth (km) <input id="c-depth" type="number" step="0.1" value="18" /></label>
+        <label>Type
+          <select id="c-type">
+            <option value="earthquake">earthquake</option>
+            <option value="explosion">explosion</option>
+          </select>
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="blue" onclick="sendCustom()">إرسال لـ manual-input</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="grid-4">
+    <div class="kpi">
+      <div class="lbl">إجمالي الأحداث المقبولة (JSONL)</div>
+      <div class="val" id="k-total">0</div>
+      <div class="sub" id="k-files">0 ملفات في output/events</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">تنبيهات فورية ALERT (≥ 4.5)</div>
+      <div class="val" id="k-alerts" style="color:#f87171;">0</div>
+      <div class="sub">أولوية قصوى</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">أحداث عادية NORMAL (2.5–4.4)</div>
+      <div class="val" id="k-normals" style="color:#5eead4;">0</div>
+      <div class="sub" id="k-bands">—</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">ملفات Captures (Live USGS)</div>
+      <div class="val" id="k-captures" style="color:#fcd34d;">0</div>
+      <div class="sub">تُحفظ من InvokeHTTP</div>
+    </div>
+  </div>
+
+  <!-- Live Tables + Logs -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">🌍 أحدث الأحداث الناتجة من البايبلاين</div>
+        <input id="search-ev" type="text" placeholder="بحث بالمكان أو المستوى..." style="max-width:210px;" oninput="renderEvents()" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>المستوى</th><th>القوة</th><th>المكان</th><th>العمق (km)</th><th>الوقت (UTC)</th><th>ID</th></tr>
+          </thead>
+          <tbody id="ev-body">
+            <tr><td colspan="6" style="text-align:center;color:var(--muted);">لا توجد أحداث بعد — شغّل NiFi وابدأ ملف اليوم.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">📊 نوافذ Spark (10-min Windows) والسجلات</div>
+      </div>
+      <div class="table-wrap" style="max-height:150px;margin-bottom:10px;">
+        <table>
+          <thead>
+            <tr><th>النافذة (UTC)</th><th>Earths</th><th>Alerts</th><th>Max Mag</th><th>الفئات</th></tr>
+          </thead>
+          <tbody id="spark-win-body">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);">في انتظار بيانات Spark...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="setLogTab('spark', this)">Spark Log</button>
+        <button class="tab" onclick="setLogTab('kafka', this)">Kafka Log</button>
+        <button class="tab" onclick="setLogTab('nifi', this)">NiFi Log</button>
+      </div>
+      <pre class="logbox" id="logbox">Loading...</pre>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let STATE = null;
+let ACTIVE_LOG = 'spark';
+
+function showToast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = ok ? '#14b8a6' : '#ef4444';
+  el.style.display = 'block';
+  clearTimeout(window._tTimer);
+  window._tTimer = setTimeout(() => { el.style.display = 'none'; }, 4200);
+}
+
+async function post(url, body = {}) {
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? 'تم التنفيذ' : 'خطأ'), !!d.ok);
+    refresh();
+  } catch (e) {
+    showToast('تعذر الاتصال بالخادم المحلي: ' + e, false);
+  }
+}
+
+function startSpark() {
+  post('/api/spark/start', {
+    min_mag: document.getElementById('f-min-mag').value,
+    max_mag: document.getElementById('f-max-mag').value,
+    level: document.getElementById('f-level').value,
+    place: document.getElementById('f-place').value,
+    min_depth: document.getElementById('f-min-depth').value,
+    offsets: document.getElementById('f-offsets').value,
+    checkpoint: 'checkpoints/quake-events'
+  });
+}
+
+function cleanSlate(clearOutputs = false) {
+  post('/api/clean', { clear_outputs: clearOutputs });
+}
+
+function sendCustom() {
+  post('/api/inject/custom', {
+    id: document.getElementById('c-id').value,
+    mag: document.getElementById('c-mag').value,
+    place: document.getElementById('c-place').value,
+    depth: document.getElementById('c-depth').value,
+    type: document.getElementById('c-type').value
+  });
+}
+
+function setBadge(elId, listening, procAlive, startingText = 'جاري التشغيل...') {
+  const el = document.getElementById(elId);
+  if (listening) {
+    el.className = 'badge ok';
+    el.innerHTML = '<span class="dot"></span><span>شغال</span>';
+  } else if (procAlive) {
+    el.className = 'badge warn';
+    el.innerHTML = `<span class="dot"></span><span>${startingText}</span>`;
+  } else {
+    el.className = 'badge off';
+    el.innerHTML = '<span class="dot"></span><span>متوقف</span>';
+  }
+}
+
+function setLogTab(name, btn) {
+  ACTIVE_LOG = name;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderLogs();
+}
+
+function renderLogs() {
+  if (!STATE) return;
+  const box = document.getElementById('logbox');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const lines = STATE.logs[ACTIVE_LOG] || [];
+  box.textContent = lines.length ? lines.join('\n') : '(لا توجد سجلات بعد)';
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+function fmtUtc(ms) {
+  if (!ms) return '—';
+  const d = new Date(Number(ms));
+  return isNaN(d.getTime()) ? String(ms) : d.toISOString().replace('T', ' ').slice(0, 19);
+}
+
+function renderEvents() {
+  if (!STATE) return;
+  const q = (document.getElementById('search-ev').value || '').toLowerCase().trim();
+  const list = (STATE.events.recent || []).filter(ev => {
+    if (!q) return true;
+    return `${ev.place} ${ev.level} ${ev.id} ${ev.mag}`.toLowerCase().includes(q);
+  });
+  const tbody = document.getElementById('ev-body');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);">لا توجد أحداث مطابقة</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(ev => `
+    <tr>
+      <td><span class="lvl-${ev.level}">${ev.level}</span></td>
+      <td><b>${Number(ev.mag).toFixed(1)}</b></td>
+      <td>${ev.place || '—'}</td>
+      <td>${ev.depth ?? '—'}</td>
+      <td style="direction:ltr;text-align:right;font-family:Consolas,monospace">${fmtUtc(ev.time)}</td>
+      <td style="font-family:Consolas,monospace;color:var(--muted)">${ev.id || '—'}</td>
+    </tr>
+  `).join('');
+}
+
+function renderSparkWindows() {
+  if (!STATE) return;
+  const rows = STATE.spark_windows || [];
+  const tbody = document.getElementById('spark-win-body');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">في انتظار بيانات Spark...</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.slice(0, 20).map(r => `
+    <tr>
+      <td style="direction:ltr;text-align:right;font-family:Consolas,monospace">${r.window}</td>
+      <td><b>${r.earths}</b></td>
+      <td style="color:#f87171;font-weight:700">${r.alerts}</td>
+      <td>${r.max_mag}</td>
+      <td style="color:var(--muted)">${r.classes}</td>
+    </tr>
+  `).join('');
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/state');
+    STATE = await r.json();
+    const s = STATE.services;
+    setBadge('st-kafka', s.kafka.listening, s.kafka.proc_alive);
+    setBadge('st-nifi', s.nifi.listening, s.nifi.proc_alive, 'بيحمّل (~1-2 د)');
+    setBadge('st-spark', s.spark.proc_alive, s.spark.proc_alive);
+
+    document.getElementById('flow-nifi').style.color = s.nifi.listening ? '#4ade80' : '#94a3b8';
+    document.getElementById('flow-kafka').style.color = s.kafka.listening ? '#4ade80' : '#94a3b8';
+    document.getElementById('flow-spark').style.color = s.spark.proc_alive ? '#4ade80' : '#94a3b8';
+
+    const creds = s.nifi.creds || {};
+    document.getElementById('nifi-creds').innerHTML = creds.username
+      ? `User: <code>${creds.username}</code> | Pass: <code>${creds.password}</code>`
+      : 'بيانات الدخول: ستظهر تلقائياً عند تشغيل NiFi من <code>nifi-app.log</code>';
+
+    const ev = STATE.events;
+    document.getElementById('k-total').textContent = ev.total;
+    document.getElementById('k-files').textContent = `${ev.file_count} ملفات في output/events`;
+    document.getElementById('k-alerts').textContent = ev.alerts;
+    document.getElementById('k-normals').textContent = ev.normals;
+    document.getElementById('k-captures').textContent = STATE.captures_count;
+
+    const b = ev.bands || {};
+    document.getElementById('k-bands').textContent =
+      `light ${b['2.5-2.9 light']||0} · minor ${b['3-3.9 minor']||0} · mod ${b['4-4.9 moderate']||0} · strong ${b['5-5.9 strong']||0}`;
+
+    renderEvents();
+    renderSparkWindows();
+    renderLogs();
+  } catch (e) {}
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
